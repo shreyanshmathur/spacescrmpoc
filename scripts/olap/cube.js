@@ -1,0 +1,337 @@
+/* global CUBE */
+'use strict';
+
+const CUBE = (() => {
+  // ── Helpers ────────────────────────────────────────────────
+  const store  = id => DIMENSIONS.STORES.find(s=>s.id===id);
+  const product = id => DIMENSIONS.PRODUCTS.find(p=>p.sku_id===id);
+  const month  = key => DIMENSIONS.MONTHS.find(m=>m.key===key);
+
+  // ── Period Filter ──────────────────────────────────────────
+  function periodKeys(period) {
+    const all = DIMENSIONS.MONTHS.map(m=>m.key);
+    const latest = '2026-04';
+    const idx = all.indexOf(latest);
+    switch(period) {
+      case 'month':   return all.slice(idx, idx+1);
+      case 'quarter': return all.slice(Math.max(0,idx-2), idx+1);
+      case 'ytd':     return all.filter(k=>k.startsWith('2026'));
+      case 'l3m':     return all.slice(Math.max(0,idx-2), idx+1);
+      case 'l6m':     return all.slice(Math.max(0,idx-5), idx+1);
+      case 'l12m':    return all.slice(Math.max(0,idx-11), idx+1);
+      default:        return all.slice(Math.max(0,idx-5), idx+1);
+    }
+  }
+
+  function priorKeys(period) {
+    const curr = periodKeys(period);
+    const all  = DIMENSIONS.MONTHS.map(m=>m.key);
+    const firstIdx = all.indexOf(curr[0]);
+    const len = curr.length;
+    const startIdx = Math.max(0, firstIdx - len);
+    return all.slice(startIdx, firstIdx);
+  }
+
+  // ── Core Filter ────────────────────────────────────────────
+  function filterSales({ period='l6m', region='all', category='all', storeId=null, skuId=null, city=null } = {}) {
+    const keys = periodKeys(period);
+    return FACTS.SALES.filter(f => {
+      if (!keys.includes(f.month_key)) return false;
+      if (storeId && f.store_id !== storeId) return false;
+      if (skuId   && f.sku_id   !== skuId)   return false;
+      const s = store(f.store_id);
+      if (region !== 'all' && s.region !== region) return false;
+      if (city   && s.city !== city) return false;
+      const p = product(f.sku_id);
+      if (category !== 'all' && p.category !== category) return false;
+      return true;
+    });
+  }
+
+  function filterInventory({ period='l6m', region='all', category='all', storeId=null, skuId=null } = {}) {
+    const keys = periodKeys(period);
+    return FACTS.INVENTORY.filter(f => {
+      if (!keys.includes(f.month_key)) return false;
+      if (storeId && f.store_id !== storeId) return false;
+      if (skuId   && f.sku_id   !== skuId)   return false;
+      const s = store(f.store_id);
+      if (region !== 'all' && s.region !== region) return false;
+      const p = product(f.sku_id);
+      if (category !== 'all' && p.category !== category) return false;
+      return true;
+    });
+  }
+
+  // ── Roll-up by dimension ───────────────────────────────────
+  function rollup(rows, groupFn) {
+    const map = new Map();
+    for (const r of rows) {
+      const key = groupFn(r);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(r);
+    }
+    return map;
+  }
+
+  // ── Store Performance ──────────────────────────────────────
+  function storePerformance(filters={}) {
+    const sales = filterSales(filters);
+    const inv   = filterInventory(filters);
+    const prior = filterSales({ ...filters, period: '_prior' });
+
+    // Group by store
+    const bySt  = rollup(sales, r=>r.store_id);
+    const byStI = rollup(inv,   r=>r.store_id);
+
+    return DIMENSIONS.STORES.map(s => {
+      const sRows = bySt.get(s.id) || [];
+      const iRows = byStI.get(s.id) || [];
+      const rev    = METRICS.netSales(sRows);
+      const units  = METRICS.units(sRows);
+      const mgn    = METRICS.marginPct(sRows);
+      const wos    = METRICS.avgWoS(iRows);
+      const stk    = METRICS.stockoutRate(iRows);
+
+      return {
+        store: s,
+        revenue: rev,
+        units,
+        margin_pct: mgn,
+        asp: METRICS.asp(sRows),
+        discount_pct: METRICS.discountPct(sRows),
+        wos,
+        stockout_rate: stk,
+        sell_through: METRICS.sellThrough(sRows, iRows),
+      };
+    }).sort((a,b) => b.revenue - a.revenue);
+  }
+
+  // ── SKU Performance ────────────────────────────────────────
+  function skuPerformance(filters={}) {
+    const sales = filterSales(filters);
+    const inv   = filterInventory(filters);
+    const bySku  = rollup(sales, r=>r.sku_id);
+    const bySkuI = rollup(inv,   r=>r.sku_id);
+
+    return DIMENSIONS.PRODUCTS.map(p => {
+      const sRows = bySku.get(p.sku_id) || [];
+      const iRows = bySkuI.get(p.sku_id) || [];
+      return {
+        product: p,
+        revenue: METRICS.netSales(sRows),
+        units:   METRICS.units(sRows),
+        margin:  METRICS.margin(sRows),
+        margin_pct: METRICS.marginPct(sRows),
+        asp:        METRICS.asp(sRows),
+        discount_pct:METRICS.discountPct(sRows),
+        wos:        METRICS.avgWoS(iRows),
+        stockout_rate: METRICS.stockoutRate(iRows),
+        sell_through: METRICS.sellThrough(sRows, iRows),
+      };
+    }).sort((a,b) => b.revenue - a.revenue);
+  }
+
+  // ── Category Performance ───────────────────────────────────
+  function categoryPerformance(filters={}) {
+    const sales = filterSales(filters);
+    const byCat = rollup(sales, r => product(r.sku_id).category);
+    return DIMENSIONS.CATEGORIES.map(cat => {
+      const rows = byCat.get(cat) || [];
+      return {
+        category: cat,
+        revenue: METRICS.netSales(rows),
+        units:   METRICS.units(rows),
+        margin:  METRICS.margin(rows),
+        margin_pct: METRICS.marginPct(rows),
+        discount_pct: METRICS.discountPct(rows),
+      };
+    }).sort((a,b)=>b.revenue-a.revenue);
+  }
+
+  // ── Monthly Trend ──────────────────────────────────────────
+  function monthlyTrend(filters={}, metric='net_sales') {
+    const allSales = filterSales({ ...filters, period:'l12m' });
+    const byMonth  = rollup(allSales, r=>r.month_key);
+    const keys = DIMENSIONS.MONTHS.map(m=>m.key);
+    const l12  = keys.slice(-12);
+    return l12.map(k => {
+      const rows = byMonth.get(k) || [];
+      return { month: k, label: (DIMENSIONS.MONTHS.find(m=>m.key===k)||{}).label||k,
+        value: metric==='units' ? METRICS.units(rows) : METRICS.netSales(rows) };
+    });
+  }
+
+  // ── Top N ──────────────────────────────────────────────────
+  function topN(arr, field, n=5, dir='desc') {
+    return [...arr].sort((a,b)=> dir==='desc' ? b[field]-a[field] : a[field]-b[field]).slice(0,n);
+  }
+
+  // ── Store × SKU Matrix ─────────────────────────────────────
+  function storeSkuMatrix(filters={}) {
+    const sales = filterSales(filters);
+    const map = {};
+    for (const r of sales) {
+      const key = `${r.store_id}|${r.sku_id}`;
+      if (!map[key]) map[key] = { store_id:r.store_id, sku_id:r.sku_id, units:0, revenue:0, margin:0 };
+      map[key].units   += r.units;
+      map[key].revenue += r.net_sales;
+      map[key].margin  += r.margin;
+    }
+    return Object.values(map);
+  }
+
+  // ── Inventory Summary ──────────────────────────────────────
+  function inventorySummary(filters={}) {
+    const inv = filterInventory(filters);
+    // Latest month only
+    const latestKey = '2026-04';
+    const latest = inv.filter(r=>r.month_key===latestKey);
+
+    return {
+      total_sku_store_pairs: latest.length,
+      critical: latest.filter(r=>r.stockout_risk==='critical').length,
+      low:      latest.filter(r=>r.stockout_risk==='low').length,
+      ok:       latest.filter(r=>r.stockout_risk==='ok').length,
+      excess:   latest.filter(r=>r.stockout_risk==='excess').length,
+      avg_wos:  METRICS.avgWoS(latest),
+      rows:     latest,
+    };
+  }
+
+  // ── Global KPIs ────────────────────────────────────────────
+  function globalKPIs(filters={}) {
+    const sales   = filterSales(filters);
+    const prKeys  = priorKeys(filters.period||'l6m');
+    const prFilts = { ...filters, period:'_prior' };
+    const prior   = FACTS.SALES.filter(f => {
+      if (!prKeys.includes(f.month_key)) return false;
+      const s = store(f.store_id); const p = product(f.sku_id);
+      if (filters.region && filters.region!=='all' && s.region!==filters.region) return false;
+      if (filters.category && filters.category!=='all' && p.category!==filters.category) return false;
+      return true;
+    });
+
+    const rev  = METRICS.netSales(sales);
+    const pRev = METRICS.netSales(prior);
+    const mgn  = METRICS.margin(sales);
+    const pMgn = METRICS.margin(prior);
+    const u    = METRICS.units(sales);
+    const pU   = METRICS.units(prior);
+    const inv  = inventorySummary(filters);
+
+    return {
+      revenue:      rev,
+      revenue_delta: METRICS.vsoPct(rev, pRev),
+      margin:       mgn,
+      margin_pct:   METRICS.marginPct(sales),
+      margin_delta:  METRICS.vsoPct(mgn, pMgn),
+      units:        u,
+      units_delta:   METRICS.vsoPct(u, pU),
+      asp:          METRICS.asp(sales),
+      discount_pct: METRICS.discountPct(sales),
+      stockout_rate: inv.critical / (inv.total_sku_store_pairs||1) * 100,
+      avg_wos:      inv.avg_wos,
+    };
+  }
+
+  // ── Replenishment Recommendations ─────────────────────────
+  function replenishmentRecs(filters={}) {
+    const latest = FACTS.INVENTORY.filter(r=>r.month_key==='2026-04');
+    const sales6m = filterSales({ ...filters, period:'l6m' });
+    const salesByKey = {};
+    for (const r of sales6m) {
+      const k = `${r.store_id}|${r.sku_id}`;
+      if (!salesByKey[k]) salesByKey[k] = 0;
+      salesByKey[k] += r.units;
+    }
+
+    const recs = [];
+    for (const inv of latest) {
+      if (inv.wos > 4) continue; // Only surface low-stock
+      const s = store(inv.store_id);
+      const p = product(inv.sku_id);
+      if (!s || !p) continue;
+      const velocity = (salesByKey[`${inv.store_id}|${inv.sku_id}`]||0) / 26; // weekly avg
+      const score = (velocity * p.mrp * ((6-Math.min(inv.wos,6))/6));
+      const qty   = Math.round(velocity * 8); // 8 weeks of cover
+      if (qty < 1) continue;
+      recs.push({
+        sku_id:   inv.sku_id,
+        store_id: inv.store_id,
+        store:    s,
+        product:  p,
+        wos:      inv.wos,
+        risk:     inv.stockout_risk,
+        qty,
+        score,
+        revenue_uplift: Math.round(qty * p.mrp * 0.7),
+        margin_uplift:  Math.round(qty * (p.mrp - p.cost) * 0.65),
+        confidence:     Math.min(95, 55 + score/1000),
+        type: 'replenish',
+      });
+    }
+    return recs.sort((a,b)=>b.score-a.score).slice(0,20);
+  }
+
+  // ── Transfer Recommendations ───────────────────────────────
+  function transferRecs() {
+    return FACTS.TRANSFERS.map(t => {
+      const fs = store(t.from_store), ts = store(t.to_store), p = product(t.sku_id);
+      if (!fs||!ts||!p) return null;
+      return {
+        from_store: fs, to_store: ts, product: p,
+        qty: t.qty, reason: t.reason, uplift_est: t.uplift_est,
+        type: 'transfer', score: t.uplift_est,
+        confidence: 72 + Math.random()*15,
+      };
+    }).filter(Boolean).sort((a,b)=>b.score-a.score);
+  }
+
+  // ── Promo Impact ───────────────────────────────────────────
+  function promoImpact() {
+    const results = [];
+    for (const promo of DIMENSIONS.PROMOTIONS) {
+      const promoRows  = FACTS.SALES.filter(r=>r.promo_id===promo.id);
+      const normalRows = FACTS.SALES.filter(r=>!r.is_promo && promo.months.some(m=>r.month_key.slice(0,7)===m.slice(0,7)));
+      if (!promoRows.length) continue;
+      results.push({
+        promo,
+        promo_revenue:  METRICS.netSales(promoRows),
+        promo_units:    METRICS.units(promoRows),
+        promo_margin_pct: METRICS.marginPct(promoRows),
+        promo_discount: METRICS.discountPct(promoRows),
+        baseline_margin_pct: METRICS.marginPct(normalRows),
+        volume_uplift_pct: normalRows.length ? (METRICS.units(promoRows)/METRICS.units(normalRows)-1)*100 : 0,
+        margin_dilution: METRICS.marginPct(normalRows) - METRICS.marginPct(promoRows),
+      });
+    }
+    return results.sort((a,b)=>b.promo_revenue-a.promo_revenue);
+  }
+
+  // ── Demand Forecast (simple trend extrapolation) ───────────
+  function demandForecast(skuId, storeId, weeksAhead=8) {
+    const sales = FACTS.SALES.filter(r=>r.sku_id===skuId&&r.store_id===storeId)
+                              .sort((a,b)=>a.month_key.localeCompare(b.month_key));
+    if (!sales.length) return [];
+    const recent = sales.slice(-6);
+    const avgWeekly = METRICS.units(recent) / (recent.length * 4.33);
+    const trend  = 1.008; // slight upward trend per week
+    const result = [];
+    for (let w=1; w<=weeksAhead; w++) {
+      const base = avgWeekly * Math.pow(trend, w);
+      result.push({ week: w, forecast: Math.max(0, Math.round(base)), lower: Math.max(0,Math.round(base*0.75)), upper: Math.round(base*1.3) });
+    }
+    return result;
+  }
+
+  return {
+    periodKeys, priorKeys,
+    filterSales, filterInventory,
+    storePerformance, skuPerformance, categoryPerformance,
+    monthlyTrend, topN, storeSkuMatrix,
+    inventorySummary, globalKPIs,
+    replenishmentRecs, transferRecs,
+    promoImpact, demandForecast,
+    store, product, month,
+  };
+})();

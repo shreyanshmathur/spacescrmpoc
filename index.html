@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPACES Intelligence — Sales Copilot</title>
+  <meta name="description" content="OLAP-powered sales intelligence copilot for SPACES retail." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="stylesheet" href="styles/components.css" />
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-mark">S</div>
+        <div class="logo-text">
+          <span class="logo-brand">SPACES</span>
+          <span class="logo-sub">Intelligence</span>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav">
+      <a href="#/overview" class="nav-item active" data-module="overview">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>
+        <span>Overview</span>
+      </a>
+      <a href="#/stores" class="nav-item" data-module="stores">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9.5L10 3l7 6.5V17a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M7 18v-6h6v6"/></svg>
+        <span>Stores</span>
+      </a>
+      <a href="#/products" class="nav-item" data-module="products">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h12v2L10 9 4 6V4z"/><path d="M4 6v10h12V6"/><path d="M10 9v7"/></svg>
+        <span>Products &amp; SKUs</span>
+      </a>
+      <a href="#/inventory" class="nav-item" data-module="inventory">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="3" rx="1"/><rect x="2" y="8.5" width="12" height="3" rx="1"/><rect x="2" y="14" width="8" height="3" rx="1"/></svg>
+        <span>Inventory</span>
+      </a>
+      <a href="#/forecasts" class="nav-item" data-module="forecasts">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="3,14 7,9 11,12 17,5"/><path d="M17 5h-4M17 5v4"/></svg>
+        <span>Forecasts</span>
+      </a>
+      <a href="#/recommendations" class="nav-item" data-module="recommendations">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2l2.09 6.26H18l-5.27 3.84 2.09 6.26L10 14.52l-4.82 3.84 2.09-6.26L2 8.26h5.91z"/></svg>
+        <span>Recommendations</span>
+      </a>
+      <a href="#/chat" class="nav-item" data-module="chat">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 10c0 3.866-3.134 7-7 7-1.17 0-2.273-.29-3.236-.8L3 18l1.8-3.764A6.967 6.967 0 013 10c0-3.866 3.134-7 7-7s7 3.134 7 7z"/></svg>
+        <span>Chat Copilot</span>
+        <span class="nav-badge">AI</span>
+      </a>
+      <a href="#/admin" class="nav-item" data-module="admin">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="2.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.22 4.22l1.42 1.42M14.36 14.36l1.42 1.42M4.22 15.78l1.42-1.42M14.36 5.64l1.42-1.42"/></svg>
+        <span>Admin</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="data-freshness"><div class="freshness-dot"></div><span>Live · Apr 29, 2026</span></div>
+    </div>
+  </aside>
+
+  <div class="main-wrapper">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn sidebar-toggle" id="sidebarToggle">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+        </button>
+        <div class="breadcrumb" id="breadcrumb">Overview</div>
+      </div>
+      <div class="topbar-center">
+        <div class="global-filters" id="globalFilters">
+          <div class="filter-pill-group">
+            <label class="filter-label">Period</label>
+            <select class="filter-select" id="filterPeriod">
+              <option value="month">This Month</option>
+              <option value="quarter">This Quarter</option>
+              <option value="ytd">Year to Date</option>
+              <option value="l3m">Last 3 Months</option>
+              <option value="l6m" selected>Last 6 Months</option>
+              <option value="l12m">Last 12 Months</option>
+            </select>
+          </div>
+          <div class="filter-pill-group">
+            <label class="filter-label">Region</label>
+            <select class="filter-select" id="filterRegion">
+              <option value="all">All Regions</option>
+              <option value="West">West</option>
+              <option value="North">North</option>
+              <option value="South">South</option>
+              <option value="Online">Online</option>
+            </select>
+          </div>
+          <div class="filter-pill-group">
+            <label class="filter-label">Category</label>
+            <select class="filter-select" id="filterCategory">
+              <option value="all">All Categories</option>
+              <option value="Bed">Bed</option>
+              <option value="Bath">Bath</option>
+              <option value="Mattress">Mattress</option>
+              <option value="Rugs">Rugs</option>
+              <option value="Gifting">Gifting</option>
+              <option value="Cushions &amp; Throws">Cushions &amp; Throws</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-btn" id="alertBtn">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2a6 6 0 00-6 6v2.5l-1.5 2.5h15L16 10.5V8a6 6 0 00-6-6z"/><path d="M8.5 16a1.5 1.5 0 003 0"/></svg>
+          <span class="icon-badge">3</span>
+        </button>
+        <div class="user-avatar">MN</div>
+      </div>
+    </header>
+
+    <main class="content" id="mainContent">
+      <div id="moduleContainer">
+        <div class="loading-state" id="initialLoader">
+          <div class="loader-ring"></div>
+          <p class="loader-text">Initialising intelligence layer…</p>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="drawer-overlay" id="drawerOverlay"></div>
+<aside class="drawer" id="drillDrawer">
+  <div class="drawer-header">
+    <h3 class="drawer-title" id="drawerTitle">Detail View</h3>
+    <button class="icon-btn drawer-close" id="drawerClose">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerContent"></div>
+</aside>
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="scripts/data/dimensions.js"></script>
+<script src="scripts/data/synthetic.js"></script>
+<script src="scripts/data/facts.js"></script>
+<script src="scripts/olap/metrics.js"></script>
+<script src="scripts/olap/cube.js"></script>
+<script src="scripts/olap/semantic.js"></script>
+<script src="scripts/nlu/parser.js"></script>
+<script src="scripts/nlu/planner.js"></script>
+<script src="scripts/nlu/explainer.js"></script>
+<script src="scripts/modules/overview.js"></script>
+<script src="scripts/modules/stores.js"></script>
+<script src="scripts/modules/products.js"></script>
+<script src="scripts/modules/inventory.js"></script>
+<script src="scripts/modules/forecasts.js"></script>
+<script src="scripts/modules/recommendations.js"></script>
+<script src="scripts/modules/chat.js"></script>
+<script src="scripts/modules/admin.js"></script>
+<script src="scripts/app.js"></script>
+</body>
+</html>
