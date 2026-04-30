@@ -354,12 +354,11 @@ const CUBE = (() => {
       const futureMonthIdx = (currentMonthIdx + Math.floor((w - 1) / 4.33)) % 12;
       const seasonIdx = catIdx ? catIdx[futureMonthIdx] : 1;
       const base = baseWeekly * seasonIdx * Math.pow(weeklyGrowth, w);
-      // Keep one decimal place so seasonal variation is visible in charts
       result.push({
         week: w,
-        forecast: parseFloat(Math.max(0, base).toFixed(1)),
-        lower:    parseFloat(Math.max(0, base * 0.75).toFixed(1)),
-        upper:    parseFloat((base * 1.3).toFixed(1)),
+        forecast: Math.max(0, Math.round(base)),
+        lower:    Math.max(0, Math.round(base * 0.75)),
+        upper:    Math.round(base * 1.3),
       });
     }
     return result;
