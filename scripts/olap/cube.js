@@ -77,31 +77,28 @@ const CUBE = (() => {
   function storePerformance(filters={}) {
     const sales = filterSales(filters);
     const inv   = filterInventory(filters);
-    const prior = filterSales({ ...filters, period: '_prior' });
 
-    // Group by store
     const bySt  = rollup(sales, r=>r.store_id);
     const byStI = rollup(inv,   r=>r.store_id);
 
+    // Latest month in period for point-in-time stock metrics
+    const latestKey = inv.reduce((mx, r) => r.month_key > mx ? r.month_key : mx, '');
+
     return DIMENSIONS.STORES.map(s => {
-      const sRows = bySt.get(s.id) || [];
-      const iRows = byStI.get(s.id) || [];
-      const rev    = METRICS.netSales(sRows);
-      const units  = METRICS.units(sRows);
-      const mgn    = METRICS.marginPct(sRows);
-      const wos    = METRICS.avgWoS(iRows);
-      const stk    = METRICS.stockoutRate(iRows);
+      const sRows   = bySt.get(s.id) || [];
+      const iRows   = byStI.get(s.id) || [];
+      const iLatest = iRows.filter(r => r.month_key === latestKey);
 
       return {
         store: s,
-        revenue: rev,
-        units,
-        margin_pct: mgn,
-        asp: METRICS.asp(sRows),
+        revenue:      METRICS.netSales(sRows),
+        units:        METRICS.units(sRows),
+        margin_pct:   METRICS.marginPct(sRows),
+        asp:          METRICS.asp(sRows),
         discount_pct: METRICS.discountPct(sRows),
-        wos,
-        stockout_rate: stk,
-        sell_through: METRICS.sellThrough(sRows, iRows),
+        wos:          METRICS.avgWoS(iLatest),
+        stockout_rate:METRICS.stockoutRate(iLatest),
+        sell_through: METRICS.sellThrough(sRows, iLatest),
       };
     }).sort((a,b) => b.revenue - a.revenue);
   }
@@ -113,9 +110,15 @@ const CUBE = (() => {
     const bySku  = rollup(sales, r=>r.sku_id);
     const bySkuI = rollup(inv,   r=>r.sku_id);
 
+    // Latest month within the period for point-in-time stock snapshot
+    const latestKey = inv.reduce((mx, r) => r.month_key > mx ? r.month_key : mx, '');
+
     return DIMENSIONS.PRODUCTS.map(p => {
-      const sRows = bySku.get(p.sku_id) || [];
-      const iRows = bySkuI.get(p.sku_id) || [];
+      const sRows     = bySku.get(p.sku_id) || [];
+      const iRows     = bySkuI.get(p.sku_id) || [];
+      // Use only the latest-month stock for sell-through denominator so
+      // the metric doesn't grow artificially when the period window widens
+      const iLatest   = iRows.filter(r => r.month_key === latestKey);
       return {
         product: p,
         revenue: METRICS.netSales(sRows),
@@ -124,9 +127,9 @@ const CUBE = (() => {
         margin_pct: METRICS.marginPct(sRows),
         asp:        METRICS.asp(sRows),
         discount_pct:METRICS.discountPct(sRows),
-        wos:        METRICS.avgWoS(iRows),
-        stockout_rate: METRICS.stockoutRate(iRows),
-        sell_through: METRICS.sellThrough(sRows, iRows),
+        wos:        METRICS.avgWoS(iLatest),
+        stockout_rate: METRICS.stockoutRate(iLatest),
+        sell_through: METRICS.sellThrough(sRows, iLatest),
       };
     }).sort((a,b) => b.revenue - a.revenue);
   }
@@ -183,8 +186,9 @@ const CUBE = (() => {
   // ── Inventory Summary ──────────────────────────────────────
   function inventorySummary(filters={}) {
     const inv = filterInventory(filters);
-    const latestKey = DIMENSIONS.MONTHS[DIMENSIONS.MONTHS.length - 1].key;
-    const latest = inv.filter(r=>r.month_key===latestKey);
+    // Latest month within the filtered period for point-in-time counts
+    const latestKey = inv.reduce((mx, r) => r.month_key > mx ? r.month_key : mx, '');
+    const latest = inv.filter(r => r.month_key === latestKey);
 
     return {
       total_sku_store_pairs: latest.length,
@@ -192,7 +196,8 @@ const CUBE = (() => {
       low:      latest.filter(r=>r.stockout_risk==='low').length,
       ok:       latest.filter(r=>r.stockout_risk==='ok').length,
       excess:   latest.filter(r=>r.stockout_risk==='excess').length,
-      avg_wos:  METRICS.avgWoS(latest),
+      // avg_wos averaged across ALL months in the period so it moves with the filter
+      avg_wos:  METRICS.avgWoS(inv),
       rows:     latest,
     };
   }
@@ -308,18 +313,54 @@ const CUBE = (() => {
     return results.sort((a,b)=>b.promo_revenue-a.promo_revenue);
   }
 
-  // ── Demand Forecast (simple trend extrapolation) ───────────
+  // Seasonal index per category per month-of-year (mirrors synthetic.js SEASON_IDX)
+  const _SEASON_IDX = {
+    Bath:               [0.85,0.85,0.90,1.05,1.20,1.25,1.30,1.20,1.10,1.10,1.15,1.00],
+    Bed:                [1.20,1.00,0.90,0.85,0.80,0.80,0.80,0.90,1.00,1.20,1.30,1.25],
+    Mattress:           [0.95,0.90,1.00,1.05,0.95,0.90,0.90,1.00,1.00,1.15,1.20,1.10],
+    Rugs:               [0.90,0.90,0.95,0.90,0.85,0.85,0.90,0.95,1.00,1.30,1.35,1.20],
+    Gifting:            [0.70,1.10,1.00,0.80,0.75,0.75,0.75,0.85,1.00,1.50,1.60,1.20],
+    'Cushions & Throws':[1.10,1.00,0.95,0.85,0.80,0.80,0.85,0.90,0.95,1.20,1.25,1.20],
+  };
+
+  // ── Demand Forecast (trend + seasonal extrapolation) ───────
   function demandForecast(skuId, storeId, weeksAhead=8) {
     const sales = FACTS.SALES.filter(r=>r.sku_id===skuId&&r.store_id===storeId)
                               .sort((a,b)=>a.month_key.localeCompare(b.month_key));
     if (!sales.length) return [];
-    const recent = sales.slice(-6);
-    const avgWeekly = METRICS.units(recent) / (recent.length * 4.33);
-    const trend  = 1.008; // slight upward trend per week
+
+    const p = product(skuId);
+    const catIdx = p ? (_SEASON_IDX[p.category] || null) : null;
+
+    // Use last 3 months of actuals for base rate (more responsive than 6)
+    const recent = sales.slice(-3);
+    const avgMonthly = METRICS.units(recent) / recent.length;
+    const avgWeekly  = avgMonthly / 4.33;
+    if (avgWeekly < 0.01) return [];
+
+    // Deseasonalise: strip current month's seasonal factor so future months
+    // are projected from a neutral base and reseasonalised correctly
+    const latestMonthObj  = DIMENSIONS.MONTHS[DIMENSIONS.MONTHS.length - 1];
+    const currentMonthIdx = latestMonthObj.month - 1; // 0-based
+    const currentSeasonIdx = catIdx ? catIdx[currentMonthIdx] : 1;
+    const baseWeekly = avgWeekly / currentSeasonIdx;
+
+    // ~5.4% YoY growth (2025→2026 delta from synthetic data growth coefficients)
+    const weeklyGrowth = Math.pow(1.054, 1 / 52);
+
     const result = [];
-    for (let w=1; w<=weeksAhead; w++) {
-      const base = avgWeekly * Math.pow(trend, w);
-      result.push({ week: w, forecast: Math.max(0, Math.round(base)), lower: Math.max(0,Math.round(base*0.75)), upper: Math.round(base*1.3) });
+    for (let w = 1; w <= weeksAhead; w++) {
+      // Calendar month this forecast week falls in
+      const futureMonthIdx = (currentMonthIdx + Math.floor((w - 1) / 4.33)) % 12;
+      const seasonIdx = catIdx ? catIdx[futureMonthIdx] : 1;
+      const base = baseWeekly * seasonIdx * Math.pow(weeklyGrowth, w);
+      // Keep one decimal place so seasonal variation is visible in charts
+      result.push({
+        week: w,
+        forecast: parseFloat(Math.max(0, base).toFixed(1)),
+        lower:    parseFloat(Math.max(0, base * 0.75).toFixed(1)),
+        upper:    parseFloat((base * 1.3).toFixed(1)),
+      });
     }
     return result;
   }

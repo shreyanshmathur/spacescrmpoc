@@ -14,12 +14,21 @@ const ForecastsModule = (() => {
       category: document.getElementById('filterCategory')?.value || 'all',
     };
 
-    // Pick a few SKU-store combos for demo forecasts
-    const demoSkus   = [DIMENSIONS.PRODUCTS[0], DIMENSIONS.PRODUCTS[2], DIMENSIONS.PRODUCTS[10], DIMENSIONS.PRODUCTS[20]];
-    const demoStores = [DIMENSIONS.STORES[0], DIMENSIONS.STORES[4], DIMENSIONS.STORES[8]];
+    // Pick top-performing SKU-store pairs under current filters so forecasts
+    // respond to category and region selections
+    const skuPerf   = CUBE.skuPerformance(f).filter(r => r.units > 0);
+    const storePerf = CUBE.storePerformance(f).filter(r => r.revenue > 0);
 
-    const fc = CUBE.demandForecast(demoSkus[0].sku_id, demoStores[0].id, 8);
-    const fc2 = CUBE.demandForecast(demoSkus[2].sku_id, demoStores[1].id, 8);
+    // Chart 1: #1 SKU at #1 store
+    const sku1   = skuPerf[0]?.product   || DIMENSIONS.PRODUCTS[0];
+    const store1 = storePerf[0]?.store   || DIMENSIONS.STORES[0];
+    // Chart 2: pick a contrasting SKU (different category if possible) at #2 store
+    const sku2   = skuPerf.find(r => r.product.category !== sku1.category)?.product
+                   || skuPerf[2]?.product || DIMENSIONS.PRODUCTS[2];
+    const store2 = storePerf[1]?.store   || DIMENSIONS.STORES[4];
+
+    const fc  = CUBE.demandForecast(sku1.sku_id, store1.id, 8);
+    const fc2 = CUBE.demandForecast(sku2.sku_id, store2.id, 8);
 
     // Stockout risk table
     const inv = CUBE.inventorySummary(f);
@@ -29,15 +38,21 @@ const ForecastsModule = (() => {
       .slice(0,12)
       .map(r=>({ ...r, store:CUBE.store(r.store_id), product:CUBE.product(r.sku_id) }));
 
-    // Simulated accuracy by category
-    const accuracy = [
-      { cat:'Bath',              mape:12.4 },
-      { cat:'Bed',               mape:14.1 },
-      { cat:'Mattress',          mape:18.7 },
-      { cat:'Rugs',              mape:21.3 },
-      { cat:'Gifting',           mape:24.8 },
-      { cat:'Cushions & Throws', mape:16.2 },
-    ];
+    // Forecast accuracy estimated from coefficient of variation of monthly sales
+    // Higher CoV → harder to forecast → higher MAPE
+    const accuracy = DIMENSIONS.CATEGORIES.map(cat => {
+      const catSales = CUBE.filterSales({ period:'l12m', category: cat });
+      const byMonth  = {};
+      catSales.forEach(r => { byMonth[r.month_key] = (byMonth[r.month_key]||0) + r.units; });
+      const vals = Object.values(byMonth);
+      if (!vals.length) return { cat, mape: 20 };
+      const mean = vals.reduce((a,v)=>a+v,0) / vals.length;
+      const sd   = Math.sqrt(vals.reduce((a,v)=>a+Math.pow(v-mean,2),0) / vals.length);
+      const cov  = mean > 0 ? sd / mean : 0;
+      // Scale CoV to a plausible MAPE range (10%–30%)
+      const mape = Math.min(30, Math.max(10, cov * 60));
+      return { cat, mape: parseFloat(mape.toFixed(1)) };
+    });
 
     container.innerHTML = `
       <div class="module-header">
@@ -52,10 +67,15 @@ const ForecastsModule = (() => {
         <div class="card forecast-card">
           <div class="card-header">
             <div>
-              <div class="card-title">${demoSkus[0].name}</div>
-              <div class="card-sub">${demoStores[0].name} · 8-week forecast</div>
+              <div class="card-title">${sku1.name}</div>
+              <div class="card-sub">${store1.name} · 8-week forecast</div>
             </div>
-            <span class="badge blush">+${((fc[fc.length-1]?.forecast/fc[0]?.forecast-1)*100).toFixed(0)}% trend</span>
+            ${fc.length >= 2 ? (() => {
+              const trendPct = ((fc[fc.length-1].forecast / fc[0].forecast - 1) * 100);
+              const cls  = trendPct > 2 ? 'blush' : trendPct < -2 ? 'red' : 'sage';
+              const sign = trendPct >= 0 ? '+' : '';
+              return `<span class="badge ${cls}">${sign}${trendPct.toFixed(0)}% trend</span>`;
+            })() : ''}
           </div>
           <div class="chart-wrap" style="height:200px"><canvas id="chartFc"></canvas></div>
         </div>
@@ -63,10 +83,15 @@ const ForecastsModule = (() => {
         <div class="card forecast-card">
           <div class="card-header">
             <div>
-              <div class="card-title">${demoSkus[2].name}</div>
-              <div class="card-sub">${demoStores[1].name} · 8-week forecast</div>
+              <div class="card-title">${sku2.name}</div>
+              <div class="card-sub">${store2.name} · 8-week forecast</div>
             </div>
-            <span class="badge sage">Stable</span>
+            ${fc2.length >= 2 ? (() => {
+              const trendPct = ((fc2[fc2.length-1].forecast / fc2[0].forecast - 1) * 100);
+              const cls  = trendPct > 2 ? 'blush' : trendPct < -2 ? 'red' : 'sage';
+              const sign = trendPct >= 0 ? '+' : '';
+              return `<span class="badge ${cls}">${sign}${trendPct.toFixed(0)}% trend</span>`;
+            })() : ''}
           </div>
           <div class="chart-wrap" style="height:200px"><canvas id="chartFc2"></canvas></div>
         </div>
