@@ -10,7 +10,7 @@ const CUBE = (() => {
   // ── Period Filter ──────────────────────────────────────────
   function periodKeys(period) {
     const all = DIMENSIONS.MONTHS.map(m=>m.key);
-    const latest = '2026-04';
+    const latest = DIMENSIONS.MONTHS[DIMENSIONS.MONTHS.length - 1].key;
     const idx = all.indexOf(latest);
     switch(period) {
       case 'month':   return all.slice(idx, idx+1);
@@ -183,8 +183,7 @@ const CUBE = (() => {
   // ── Inventory Summary ──────────────────────────────────────
   function inventorySummary(filters={}) {
     const inv = filterInventory(filters);
-    // Latest month only
-    const latestKey = '2026-04';
+    const latestKey = DIMENSIONS.MONTHS[DIMENSIONS.MONTHS.length - 1].key;
     const latest = inv.filter(r=>r.month_key===latestKey);
 
     return {
@@ -236,7 +235,8 @@ const CUBE = (() => {
 
   // ── Replenishment Recommendations ─────────────────────────
   function replenishmentRecs(filters={}) {
-    const latest = FACTS.INVENTORY.filter(r=>r.month_key==='2026-04');
+    const _latestKey = DIMENSIONS.MONTHS[DIMENSIONS.MONTHS.length - 1].key;
+    const latest = FACTS.INVENTORY.filter(r=>r.month_key===_latestKey);
     const sales6m = filterSales({ ...filters, period:'l6m' });
     const salesByKey = {};
     for (const r of sales6m) {
