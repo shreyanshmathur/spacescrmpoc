@@ -2,9 +2,16 @@
 'use strict';
 
 const ChatModule = (() => {
-  const GROQ_API_KEY = () => (window.SPACES_CONFIG || {}).groqApiKey || '';
-  const GROQ_MODEL   = 'llama-3.3-70b-versatile';
-  const GROQ_URL     = 'https://api.groq.com/openai/v1/chat/completions';
+  const GROQ_MODEL = 'llama-3.3-70b-versatile';
+  // In production (Netlify) the key lives in an env var consumed by the proxy function.
+  // For local dev, drop your key in scripts/config.js (gitignored) as window.SPACES_CONFIG.groqApiKey
+  // and the request goes directly to Groq instead.
+  const GROQ_ENDPOINT = () => {
+    const localKey = (window.SPACES_CONFIG || {}).groqApiKey;
+    return localKey
+      ? { url: 'https://api.groq.com/openai/v1/chat/completions', key: localKey }
+      : { url: '/.netlify/functions/groq-proxy', key: null };
+  };
 
   const SYSTEM_PROMPT = `You are SPACES Intelligence Copilot, an AI assistant for SPACES — a premium Indian home furnishings retail brand. SPACES has 18 physical stores across Mumbai, Delhi, Bengaluru, Pune, Hyderabad, and Chennai, plus 2 online channels. Products span 6 categories: Bath, Bed, Mattress, Rugs, Gifting, and Cushions & Throws.
 
@@ -52,12 +59,13 @@ Guidelines:
   }
 
   async function callGroq(userQuery, olapResult) {
-    const key = GROQ_API_KEY();
-    if (!key) throw new Error('No Groq API key configured');
+    const { url, key } = GROQ_ENDPOINT();
     const userMessage = `User question: "${userQuery}"\n\nOLAP data (${olapResult.title}):\n${serializeResult(olapResult)}\n\nProvide a concise insight and recommendation based on this data.`;
-    const res = await fetch(GROQ_URL, {
+    const headers = { 'Content-Type': 'application/json' };
+    if (key) headers['Authorization'] = `Bearer ${key}`;
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         model: GROQ_MODEL,
         messages: [
