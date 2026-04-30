@@ -134,6 +134,13 @@ const APP = (() => {
     const loader = document.getElementById('initialLoader');
     if (loader) loader.remove();
 
+    // Set data freshness label from latest month in dimension table
+    const freshnessEl = document.getElementById('dataFreshnessLabel');
+    if (freshnessEl && DIMENSIONS.MONTHS.length) {
+      const latest = DIMENSIONS.MONTHS[DIMENSIONS.MONTHS.length - 1];
+      freshnessEl.textContent = `Live · ${latest.label}`;
+    }
+
     // Wire up events
     initSidebarToggle();
     initFilters();

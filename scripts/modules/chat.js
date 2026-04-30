@@ -2,6 +2,77 @@
 'use strict';
 
 const ChatModule = (() => {
+  const GROQ_API_KEY = () => (window.SPACES_CONFIG || {}).groqApiKey || '';
+  const GROQ_MODEL   = 'llama-3.3-70b-versatile';
+  const GROQ_URL     = 'https://api.groq.com/openai/v1/chat/completions';
+
+  const SYSTEM_PROMPT = `You are SPACES Intelligence Copilot, an AI assistant for SPACES — a premium Indian home furnishings retail brand. SPACES has 18 physical stores across Mumbai, Delhi, Bengaluru, Pune, Hyderabad, and Chennai, plus 2 online channels. Products span 6 categories: Bath, Bed, Mattress, Rugs, Gifting, and Cushions & Throws.
+
+You interpret live OLAP data and deliver concise, actionable retail insights to store managers and planners.
+
+Guidelines:
+- Use Indian currency formatting: ₹, L (Lakhs = 100,000), Cr (Crores = 10,000,000)
+- Be specific — reference store names, SKU names, or categories from the data
+- Keep your response to 2–4 sentences maximum
+- Always close with one concrete recommended action
+- Only reference numbers that appear in the data provided; do not invent figures`;
+
+  function serializeResult(result) {
+    const lines = [];
+    if (result.data) {
+      const d = result.data;
+      if (d.revenue     !== undefined) lines.push(`Revenue: ₹${(d.revenue/100000).toFixed(1)}L  (Δ ${d.revenue_delta!=null?d.revenue_delta.toFixed(1):'—'}%)`);
+      if (d.units       !== undefined) lines.push(`Units: ${d.units}  (Δ ${d.units_delta!=null?d.units_delta.toFixed(1):'—'}%)`);
+      if (d.margin_pct  !== undefined) lines.push(`Gross Margin: ${d.margin_pct.toFixed(1)}%`);
+      if (d.stockout_rate!==undefined) lines.push(`Stockout Rate: ${d.stockout_rate.toFixed(1)}%`);
+      if (d.avg_wos     !== undefined) lines.push(`Avg Weeks of Stock: ${d.avg_wos}w`);
+    }
+    if (result.rows && result.rows.length) {
+      result.rows.slice(0, 8).forEach((r, i) => {
+        if (r.store && r.revenue !== undefined) {
+          lines.push(`${i+1}. ${r.store.name} (${r.store.city}): ₹${(r.revenue/100000).toFixed(1)}L | Margin ${r.margin_pct.toFixed(1)}% | WoS ${r.wos}w`);
+        } else if (r.product && r.wos !== undefined) {
+          lines.push(`${i+1}. ${r.product.name} @ ${r.store?.name}: ${r.wos}w stock | Reorder ${r.qty} units | Uplift ₹${(r.revenue_uplift/1000).toFixed(0)}K`);
+        } else if (r.category && r.revenue !== undefined) {
+          lines.push(`${i+1}. ${r.category}: ₹${(r.revenue/100000).toFixed(1)}L | Margin ${r.margin_pct.toFixed(1)}%`);
+        } else if (r.promo) {
+          lines.push(`${i+1}. ${r.promo.name}: ₹${(r.promo_revenue/100000).toFixed(1)}L revenue | Margin dilution ${r.margin_dilution.toFixed(1)}pp`);
+        } else if (r.product && r.revenue !== undefined) {
+          lines.push(`${i+1}. ${r.product.name}: ₹${(r.revenue/100000).toFixed(1)}L | Margin ${r.margin_pct.toFixed(1)}%`);
+        } else if (r.from_store && r.to_store) {
+          lines.push(`${i+1}. Transfer ${r.product?.name}: ${r.from_store.name} → ${r.to_store.name} | ${r.qty} units | Est uplift ₹${(r.uplift_est/1000).toFixed(0)}K`);
+        }
+      });
+    }
+    if (result.product && result.store && result.rows?.length) {
+      lines.push(`8-week demand forecast for ${result.product.name} @ ${result.store.name}`);
+      result.rows.forEach(r => lines.push(`  Week ${r.week}: ${r.forecast} units (range ${r.lower}–${r.upper})`));
+    }
+    return lines.length ? lines.join('\n') : 'No data available for current filters.';
+  }
+
+  async function callGroq(userQuery, olapResult) {
+    const key = GROQ_API_KEY();
+    if (!key) throw new Error('No Groq API key configured');
+    const userMessage = `User question: "${userQuery}"\n\nOLAP data (${olapResult.title}):\n${serializeResult(olapResult)}\n\nProvide a concise insight and recommendation based on this data.`;
+    const res = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user',   content: userMessage },
+        ],
+        max_tokens: 350,
+        temperature: 0.35,
+      }),
+    });
+    if (!res.ok) throw new Error(`Groq ${res.status}`);
+    const json = await res.json();
+    return json.choices[0]?.message?.content?.trim() || null;
+  }
+
   let history = [];
   let context = {};
 
@@ -18,35 +89,31 @@ const ChatModule = (() => {
 
   const GREETING = `Hello! I'm your SPACES Intelligence Copilot. I can answer questions about store performance, SKU health, inventory, forecasts, and give you actionable recommendations — all grounded in live OLAP data.\n\nTry asking one of the suggested questions below, or type your own.`;
 
-  function sendMessage(text) {
+  async function sendMessage(text) {
     if (!text.trim()) return;
     appendUserMsg(text);
-    document.getElementById('chatInput').value = '';
+    const inputEl = document.getElementById('chatInput');
+    if (inputEl) inputEl.value = '';
     context.lastQuery = text;
 
-    // Typing indicator
     const typingId = appendTyping();
 
-    setTimeout(()=>{
-      removeTyping(typingId);
+    // OLAP pipeline always runs (provides structured tables/charts)
+    const parsed      = NLU_PARSER.parse(text);
+    const result      = NLU_PLANNER.plan(parsed);
+    const explanation = NLU_EXPLAINER.explain(parsed, result);
 
-      // Parse → Plan → Explain
-      const parsed  = NLU_PARSER.parse(text);
-      const result  = NLU_PLANNER.plan(parsed);
-      const explanation = NLU_EXPLAINER.explain(parsed, result);
+    // Groq generates the natural-language summary on top of OLAP data
+    try {
+      const aiSummary = await callGroq(text, result);
+      if (aiSummary) explanation.summary = aiSummary;
+    } catch (err) {
+      console.warn('Groq unavailable, using fallback summary:', err.message);
+    }
 
-      // Handle follow-up context
-      if (/last month|prior|compare|vs\.|versus/i.test(text) && context.lastResult) {
-        // Rerun with prior period
-        const prior = { ...context.lastResult, filters:{ ...(context.lastResult.filters||{}), period:'l3m' } };
-        const pe = NLU_EXPLAINER.explain(parsed, prior);
-        explanation.summary = `Comparing to prior period: ${pe.summary}`;
-      }
-
-      context.lastResult = result;
-      appendAIAnswer(result.title, explanation);
-
-    }, 700 + Math.random()*400);
+    removeTyping(typingId);
+    context.lastResult = result;
+    appendAIAnswer(result.title, explanation);
   }
 
   function appendUserMsg(text) {
@@ -105,7 +172,7 @@ const ChatModule = (() => {
         </div>
         ${suggestions.length?`
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
-            ${suggestions.map(s=>`<button class="chip" style="font-size:11px" onclick="ChatModule.send(${JSON.stringify(s)})">${escHtml(s)}</button>`).join('')}
+            ${suggestions.map(s=>`<button class="chip" style="font-size:11px" onclick='ChatModule.send(${JSON.stringify(s)})'>${escHtml(s)}</button>`).join('')}
           </div>`:''
         }
       </div>`;
@@ -152,7 +219,7 @@ const ChatModule = (() => {
           <!-- Quick Chips -->
           <div style="padding:10px var(--sp-3);border-top:1px solid var(--c-border);display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap">
             ${QUICK_CHIPS.slice(0,5).map(c=>`
-              <button class="chip" style="white-space:nowrap;font-size:11px" onclick="ChatModule.send(${JSON.stringify(c)})">${escHtml(c)}</button>`).join('')}
+              <button class="chip" style="white-space:nowrap;font-size:11px" onclick='ChatModule.send(${JSON.stringify(c)})'>${escHtml(c)}</button>`).join('')}
           </div>
 
           <!-- Input -->
@@ -178,7 +245,7 @@ const ChatModule = (() => {
             <div class="card-header"><span class="card-title">Suggested Questions</span></div>
             <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px">
               ${QUICK_CHIPS.map((c,i)=>`
-                <button onclick="ChatModule.send(${JSON.stringify(c)})"
+                <button onclick='ChatModule.send(${JSON.stringify(c)})'
                   style="text-align:left;padding:8px 10px;border-radius:var(--r-md);font-size:var(--text-xs);font-weight:500;color:var(--c-text2);background:var(--c-surface2);border:1px solid var(--c-border);cursor:pointer;transition:all .15s;line-height:1.45"
                   onmouseover="this.style.background='var(--c-blush-lt)';this.style.color='var(--c-blush-dk)'"
                   onmouseout="this.style.background='var(--c-surface2)';this.style.color='var(--c-text2)'">
