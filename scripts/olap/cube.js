@@ -324,17 +324,22 @@ const CUBE = (() => {
   };
 
   // ── Demand Forecast (trend + seasonal extrapolation) ───────
-  function demandForecast(skuId, storeId, weeksAhead=8) {
-    const sales = FACTS.SALES.filter(r=>r.sku_id===skuId&&r.store_id===storeId)
-                              .sort((a,b)=>a.month_key.localeCompare(b.month_key));
+  // storeIds: one store id, an array of ids, or null for every store.
+  // A single SKU at a single store sells 1 or 2 units a week, which rounds to a
+  // flat line, so the forecast screen passes the stores in the current filter.
+  function demandForecast(skuId, storeIds, weeksAhead=8) {
+    const ids = storeIds == null ? null : new Set([].concat(storeIds));
+    const sales = FACTS.SALES.filter(r=>r.sku_id===skuId && (!ids || ids.has(r.store_id)));
     if (!sales.length) return [];
 
     const p = product(skuId);
     const catIdx = p ? (_SEASON_IDX[p.category] || null) : null;
 
-    // Use last 3 months of actuals for base rate (more responsive than 6)
-    const recent = sales.slice(-3);
-    const avgMonthly = METRICS.units(recent) / recent.length;
+    // Group by month, then use the last 3 months of actuals for the base rate
+    const byMonth = {};
+    for (const r of sales) (byMonth[r.month_key.slice(0,7)] ||= []).push(r);
+    const recent = Object.keys(byMonth).sort().slice(-3).map(k => byMonth[k]);
+    const avgMonthly = recent.reduce((t, rows) => t + METRICS.units(rows), 0) / recent.length;
     const avgWeekly  = avgMonthly / 4.33;
     if (avgWeekly < 0.01) return [];
 

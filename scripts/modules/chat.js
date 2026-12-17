@@ -2,7 +2,8 @@
 'use strict';
 
 const ChatModule = (() => {
-  const GROQ_MODEL = 'llama-3.3-70b-versatile';
+  // llama-3.3-70b-versatile was retired by Groq in Aug 2026
+  const GROQ_MODEL = 'openai/gpt-oss-120b';
   // In production (Netlify) the key lives in an env var consumed by the proxy function.
   // For local dev, drop your key in scripts/config.js (gitignored) as window.SPACES_CONFIG.groqApiKey
   // and the request goes directly to Groq instead.
@@ -72,7 +73,8 @@ Guidelines:
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user',   content: userMessage },
         ],
-        max_tokens: 350,
+        max_tokens: 900,
+        reasoning_effort: 'low',
         temperature: 0.35,
       }),
     });
@@ -114,7 +116,8 @@ Guidelines:
     // Groq generates the natural-language summary on top of OLAP data
     try {
       const aiSummary = await callGroq(text, result);
-      if (aiSummary) explanation.summary = aiSummary;
+      // The chat bubble renders plain text, so drop markdown emphasis the model adds
+      if (aiSummary) explanation.summary = aiSummary.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '');
     } catch (err) {
       console.warn('Groq unavailable, using fallback summary:', err.message);
     }

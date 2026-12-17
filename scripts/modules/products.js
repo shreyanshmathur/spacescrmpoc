@@ -108,16 +108,16 @@ const ProductsModule = (() => {
         data:{
           labels: top10.map(r=>r.product.name.substring(0,22)+'…'),
           datasets:[
-            { label:'Margin ₹', data:top10.map(r=>r.margin), backgroundColor:'rgba(107,127,110,0.85)', borderRadius:4 },
-            { label:'Revenue',  data:top10.map(r=>r.revenue), backgroundColor:'rgba(200,151,122,0.6)', borderRadius:4 },
+            { label:'Margin ₹', data:top10.map(r=>r.margin), backgroundColor:'rgba(167,139,250,0.85)', borderRadius:4 },
+            { label:'Revenue',  data:top10.map(r=>r.revenue), backgroundColor:'rgba(217,70,239,0.6)', borderRadius:4 },
           ]
         },
         options:{
           indexAxis:'y', responsive:true, maintainAspectRatio:false,
           plugins:{legend:{position:'top',labels:{font:{size:10},boxWidth:10}},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${METRICS.fmtINR(ctx.raw)}`}}},
           scales:{
-            x:{grid:{color:'#F0EBE6'},ticks:{font:{size:10},color:'#A8A29E',callback:v=>METRICS.fmtINR(v)}},
-            y:{grid:{display:false},ticks:{font:{size:9},color:'#57534E'}},
+            x:{grid:{color:'rgba(250,250,250,0.08)'},ticks:{font:{size:10},color:'#A1A1AA',callback:v=>METRICS.fmtINR(v)}},
+            y:{grid:{display:false},ticks:{font:{size:9},color:'#D4D4D8'}},
           }
         }
       });

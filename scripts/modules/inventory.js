@@ -169,7 +169,7 @@ const InventoryModule = (() => {
           datasets:[{
             label:'Weeks of Stock',
             data: worst.map(r=>r.wos),
-            backgroundColor: worst.map(r=> r.wos<2?'rgba(181,65,44,0.85)':r.wos<4?'rgba(212,131,42,0.85)':'rgba(62,123,85,0.75)'),
+            backgroundColor: worst.map(r=> r.wos<2?'rgba(251,113,133,0.85)':r.wos<4?'rgba(251,191,36,0.85)':'rgba(52,211,153,0.75)'),
             borderRadius:4,
           }]
         },
@@ -177,8 +177,8 @@ const InventoryModule = (() => {
           indexAxis:'y', responsive:true, maintainAspectRatio:false,
           plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw} weeks`}}},
           scales:{
-            x:{grid:{color:'#F0EBE6'},ticks:{font:{size:10},color:'#A8A29E'}},
-            y:{grid:{display:false},ticks:{font:{size:9},color:'#57534E'}},
+            x:{grid:{color:'rgba(250,250,250,0.08)'},ticks:{font:{size:10},color:'#A1A1AA'}},
+            y:{grid:{display:false},ticks:{font:{size:9},color:'#D4D4D8'}},
           }
         }
       });

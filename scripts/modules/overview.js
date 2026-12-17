@@ -149,21 +149,21 @@ const OverviewModule = (() => {
           datasets:[{
             label:'Net Revenue',
             data: trend.map(t=>t.value),
-            borderColor:'#C8977A',
-            backgroundColor:'rgba(200,151,122,0.08)',
+            borderColor:'#D946EF',
+            backgroundColor:'rgba(217,70,239,0.08)',
             borderWidth:2.5,
             fill:true,
             tension:0.4,
             pointRadius:3,
-            pointBackgroundColor:'#C8977A',
+            pointBackgroundColor:'#D946EF',
           }]
         },
         options:{
           responsive:true, maintainAspectRatio:false,
           plugins:{ legend:{display:false}, tooltip:{callbacks:{label:ctx=>`${METRICS.fmtINR(ctx.raw)}`}}},
           scales:{
-            x:{grid:{display:false},ticks:{font:{size:10},color:'#A8A29E',maxRotation:45}},
-            y:{grid:{color:'#F0EBE6'},ticks:{font:{size:10},color:'#A8A29E',callback:v=>METRICS.fmtINR(v)}},
+            x:{grid:{display:false},ticks:{font:{size:10},color:'#A1A1AA',maxRotation:45}},
+            y:{grid:{color:'rgba(250,250,250,0.08)'},ticks:{font:{size:10},color:'#A1A1AA',callback:v=>METRICS.fmtINR(v)}},
           }
         }
       });
@@ -177,14 +177,14 @@ const OverviewModule = (() => {
         data:{
           labels: cats.map(c=>c.category),
           datasets:[{ data: cats.map(c=>c.revenue),
-            backgroundColor:['#C8977A','#6B7F6E','#D4832A','#5B7FA6','#9B72A6','#C4A35A'],
+            backgroundColor:['#D946EF','#A78BFA','#34D399','#A1A1AA','#F0ABFC','#52525B'],
             borderWidth:0, hoverOffset:8 }]
         },
         options:{
           responsive:true, maintainAspectRatio:false,
           cutout:'68%',
           plugins:{
-            legend:{position:'right',labels:{font:{size:11},color:'#57534E',boxWidth:12,padding:10}},
+            legend:{position:'right',labels:{font:{size:11},color:'#D4D4D8',boxWidth:12,padding:10}},
             tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${METRICS.fmtINR(ctx.raw)}`}},
           }
         }
@@ -199,16 +199,16 @@ const OverviewModule = (() => {
         data:{
           labels: cats.map(c=>c.category),
           datasets:[
-            { label:'Revenue', data:cats.map(c=>c.revenue), backgroundColor:'rgba(200,151,122,0.85)', borderRadius:4 },
-            { label:'Margin', data:cats.map(c=>c.margin),  backgroundColor:'rgba(107,127,110,0.85)', borderRadius:4 },
+            { label:'Revenue', data:cats.map(c=>c.revenue), backgroundColor:'rgba(217,70,239,0.85)', borderRadius:4 },
+            { label:'Margin', data:cats.map(c=>c.margin),  backgroundColor:'rgba(167,139,250,0.85)', borderRadius:4 },
           ]
         },
         options:{
           responsive:true, maintainAspectRatio:false,
-          plugins:{ legend:{position:'top',labels:{font:{size:11},color:'#57534E',boxWidth:10}}, tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${METRICS.fmtINR(ctx.raw)}`}}},
+          plugins:{ legend:{position:'top',labels:{font:{size:11},color:'#D4D4D8',boxWidth:10}}, tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${METRICS.fmtINR(ctx.raw)}`}}},
           scales:{
-            x:{grid:{display:false},ticks:{font:{size:11},color:'#A8A29E'}},
-            y:{grid:{color:'#F0EBE6'},ticks:{font:{size:10},color:'#A8A29E',callback:v=>METRICS.fmtINR(v)}},
+            x:{grid:{display:false},ticks:{font:{size:11},color:'#A1A1AA'}},
+            y:{grid:{color:'rgba(250,250,250,0.08)'},ticks:{font:{size:10},color:'#A1A1AA',callback:v=>METRICS.fmtINR(v)}},
           }
         }
       });

@@ -628,3 +628,77 @@
 .rank-indicator.up   { color: var(--c-green); }
 .rank-indicator.down { color: var(--c-red); }
 .rank-indicator.same { color: var(--c-text3); }
+
+/* ═══════════════════════════════════════════════════════════
+   MSC studio layer: type, pills, flat dark cards
+   ═══════════════════════════════════════════════════════════ */
+body { font-size: 15px; }
+
+.module-title, .drawer-title, .kpi-value, .logo-mark {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  font-stretch: 86%;
+}
+.module-title { font-size: 2rem; line-height: 1.05; }
+.drawer-title { font-size: 1.375rem; }
+.kpi-value { font-size: 2.125rem; }
+
+.kpi-label, .alert-ribbon-label {
+  font-size: 13px; letter-spacing: 0.16em; font-weight: 600; color: var(--c-text3);
+}
+.filter-label, .rec-metric-label, .logo-sub, .chat-answer-header { letter-spacing: 0.14em; }
+.data-table th { letter-spacing: 0.08em; }
+.logo-brand { letter-spacing: 0.16em; }
+.card-title, .section-title { font-weight: 700; font-size: 0.9375rem; }
+
+/* Accent surfaces carry dark text, like the site's primary pill */
+.logo-mark, .nav-badge, .user-avatar, .chat-avatar.ai, .chat-avatar.user,
+.btn-primary, .icon-badge { color: #09090B; }
+.chat-msg.user .chat-bubble { color: #09090B; font-weight: 500; }
+.logo-mark { border-radius: 999px; }
+
+/* Cards: dark surface, hairline, no heavy shadow */
+.card, .kpi-card, .rec-card, .alert-ribbon, .chat-answer-card { box-shadow: none; }
+.card:hover, .kpi-card:hover, .rec-card:hover { box-shadow: none; border-color: rgba(250,250,250,0.24); }
+.kpi-card:hover, .rec-card:hover { transform: translateY(-1px); }
+
+/* Pills */
+.btn { border-radius: 999px; padding: 9px 18px; transition: background .2s, box-shadow .2s, color .2s; }
+.btn-sm { padding: 6px 14px; }
+.btn-xs { border-radius: 999px; padding: 4px 10px; }
+.btn-primary:hover { background: var(--c-blush); box-shadow: 0 0 24px var(--c-glow); }
+.btn-outline { border: none; box-shadow: inset 0 0 0 1px var(--c-border); color: var(--c-text); }
+.btn-outline:hover { box-shadow: inset 0 0 0 1px var(--c-blush); color: var(--c-text); background: var(--c-blush-lt); }
+.btn-ghost:hover { background: rgba(250,250,250,0.06); }
+.chip:hover, .chip.active { color: var(--c-text); }
+.tab-btn.active, .tab-btn:hover { background: var(--c-blush-lt); color: var(--c-text); }
+
+/* Nav */
+.nav-item.active { color: var(--c-text); background: var(--c-blush-lt); }
+.nav-item:hover { background: rgba(250,250,250,0.05); }
+
+/* Overlays */
+.toast { background: var(--c-surface2); color: var(--c-text); border: 1px solid var(--c-border); box-shadow: var(--shadow-lg); }
+.forecast-pill { background: rgba(20,20,23,0.85); color: var(--c-text2); }
+.drawer { border-left: 1px solid var(--c-border); }
+.drawer-overlay { background: rgba(0,0,0,0.6); }
+.filter-select option { background: #18181B; color: #FAFAFA; }
+::-webkit-scrollbar-thumb { background: rgba(250,250,250,0.16); }
+
+/* Credit */
+.msc-credit { display: block; margin-top: 8px; font-size: 11px; letter-spacing: 0.04em; color: var(--c-text3); }
+.msc-credit:hover { color: var(--c-blush-dk); }
+
+/* ═══════════════════════════════════════════════════════════
+   MSC 3D backdrop: transparent page, glass surfaces
+   ═══════════════════════════════════════════════════════════ */
+body { background: transparent; }
+.sidebar, .topbar { background: rgba(9,9,11,0.7); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.card, .kpi-card, .rec-card, .alert-ribbon {
+  background: rgba(24,24,27,0.78);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+/* Dense data stays near-opaque for readability */
+.data-table-wrap, .chat-answer-card { background: rgba(20,20,23,0.92); }
+.tab-bar, .global-filters { background: rgba(28,28,32,0.85); }

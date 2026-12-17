@@ -27,8 +27,11 @@ const ForecastsModule = (() => {
                    || skuPerf[2]?.product || DIMENSIONS.PRODUCTS[2];
     const store2 = storePerf[1]?.store   || DIMENSIONS.STORES[4];
 
-    const fc  = CUBE.demandForecast(sku1.sku_id, store1.id, 8);
-    const fc2 = CUBE.demandForecast(sku2.sku_id, store2.id, 8);
+    // Forecast each SKU across every store in the current filter (whole units stay meaningful)
+    const storeIds = storePerf.map(r => r.store.id);
+    const scope    = f.region === 'all' ? 'All stores' : `${storeIds.length} stores, ${f.region} region`;
+    const fc  = CUBE.demandForecast(sku1.sku_id, storeIds, 8);
+    const fc2 = CUBE.demandForecast(sku2.sku_id, storeIds, 8);
 
     // Stockout risk table
     const inv = CUBE.inventorySummary(f);
@@ -68,7 +71,7 @@ const ForecastsModule = (() => {
           <div class="card-header">
             <div>
               <div class="card-title">${sku1.name}</div>
-              <div class="card-sub">${store1.name} · 8-week forecast</div>
+              <div class="card-sub">${scope} · 8-week forecast</div>
             </div>
             ${fc.length >= 2 ? (() => {
               const trendPct = ((fc[fc.length-1].forecast / fc[0].forecast - 1) * 100);
@@ -84,7 +87,7 @@ const ForecastsModule = (() => {
           <div class="card-header">
             <div>
               <div class="card-title">${sku2.name}</div>
-              <div class="card-sub">${store2.name} · 8-week forecast</div>
+              <div class="card-sub">${scope} · 8-week forecast</div>
             </div>
             ${fc2.length >= 2 ? (() => {
               const trendPct = ((fc2[fc2.length-1].forecast / fc2[0].forecast - 1) * 100);
@@ -171,17 +174,17 @@ const ForecastsModule = (() => {
         data:{
           labels: fc.map(r=>`W${r.week}`),
           datasets:[
-            { label:'Forecast', data:fc.map(r=>r.forecast), borderColor:'#C8977A', borderWidth:2.5, fill:false, tension:0.4, pointRadius:4, pointBackgroundColor:'#C8977A' },
-            { label:'Upper',    data:fc.map(r=>r.upper),    borderColor:'rgba(200,151,122,0.25)', borderWidth:1, borderDash:[4,4], fill:'+1', tension:0.4, pointRadius:0 },
-            { label:'Lower',    data:fc.map(r=>r.lower),    borderColor:'rgba(200,151,122,0.25)', borderWidth:1, borderDash:[4,4], backgroundColor:'rgba(200,151,122,0.07)', fill:false, tension:0.4, pointRadius:0 },
+            { label:'Forecast', data:fc.map(r=>r.forecast), borderColor:'#D946EF', borderWidth:2.5, fill:false, tension:0.4, pointRadius:4, pointBackgroundColor:'#D946EF' },
+            { label:'Upper',    data:fc.map(r=>r.upper),    borderColor:'rgba(217,70,239,0.25)', borderWidth:1, borderDash:[4,4], fill:'+1', tension:0.4, pointRadius:0 },
+            { label:'Lower',    data:fc.map(r=>r.lower),    borderColor:'rgba(217,70,239,0.25)', borderWidth:1, borderDash:[4,4], backgroundColor:'rgba(217,70,239,0.07)', fill:false, tension:0.4, pointRadius:0 },
           ]
         },
         options:{
           responsive:true, maintainAspectRatio:false,
           plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.raw} units`}}},
           scales:{
-            x:{grid:{display:false},ticks:{font:{size:10},color:'#A8A29E'}},
-            y:{grid:{color:'#F0EBE6'},ticks:{font:{size:10},color:'#A8A29E'}},
+            x:{grid:{display:false},ticks:{font:{size:10},color:'#A1A1AA'}},
+            y:{grid:{color:'rgba(250,250,250,0.08)'},ticks:{font:{size:10},color:'#A1A1AA'}},
           }
         }
       });
@@ -195,17 +198,17 @@ const ForecastsModule = (() => {
         data:{
           labels: fc2.map(r=>`W${r.week}`),
           datasets:[
-            { label:'Forecast', data:fc2.map(r=>r.forecast), borderColor:'#6B7F6E', borderWidth:2.5, fill:false, tension:0.4, pointRadius:4, pointBackgroundColor:'#6B7F6E' },
-            { label:'Upper',    data:fc2.map(r=>r.upper),    borderColor:'rgba(107,127,110,0.2)', borderWidth:1, borderDash:[4,4], fill:'+1', tension:0.4, pointRadius:0 },
-            { label:'Lower',    data:fc2.map(r=>r.lower),    borderColor:'rgba(107,127,110,0.2)', borderWidth:1, borderDash:[4,4], backgroundColor:'rgba(107,127,110,0.06)', fill:false, tension:0.4, pointRadius:0 },
+            { label:'Forecast', data:fc2.map(r=>r.forecast), borderColor:'#A78BFA', borderWidth:2.5, fill:false, tension:0.4, pointRadius:4, pointBackgroundColor:'#A78BFA' },
+            { label:'Upper',    data:fc2.map(r=>r.upper),    borderColor:'rgba(167,139,250,0.2)', borderWidth:1, borderDash:[4,4], fill:'+1', tension:0.4, pointRadius:0 },
+            { label:'Lower',    data:fc2.map(r=>r.lower),    borderColor:'rgba(167,139,250,0.2)', borderWidth:1, borderDash:[4,4], backgroundColor:'rgba(167,139,250,0.06)', fill:false, tension:0.4, pointRadius:0 },
           ]
         },
         options:{
           responsive:true, maintainAspectRatio:false,
           plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.raw} units`}}},
           scales:{
-            x:{grid:{display:false},ticks:{font:{size:10},color:'#A8A29E'}},
-            y:{grid:{color:'#F0EBE6'},ticks:{font:{size:10},color:'#A8A29E'}},
+            x:{grid:{display:false},ticks:{font:{size:10},color:'#A1A1AA'}},
+            y:{grid:{color:'rgba(250,250,250,0.08)'},ticks:{font:{size:10},color:'#A1A1AA'}},
           }
         }
       });

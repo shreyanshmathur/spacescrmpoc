@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SPACES Intelligence — Sales Copilot</title>
   <meta name="description" content="OLAP-powered sales intelligence copilot for SPACES retail." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin />
+  <meta name="theme-color" content="#09090B" />
   <link rel="stylesheet" href="styles/main.css" />
   <link rel="stylesheet" href="styles/components.css" />
 </head>
@@ -60,6 +59,7 @@
     </nav>
     <div class="sidebar-footer">
       <div class="data-freshness"><div class="freshness-dot"></div><span id="dataFreshnessLabel">Live · Loading…</span></div>
+      <a class="msc-credit" href="https://themscconsultancy.com/" target="_blank" rel="noopener">Built by MSC Consultancy</a>
     </div>
   </aside>
 
@@ -139,6 +139,18 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  // MSC dark chart defaults (series colours are set per chart in the modules)
+  if (window.Chart) {
+    Chart.defaults.font.family = "'Bricolage Grotesque Variable', -apple-system, sans-serif";
+    Chart.defaults.color = '#A1A1AA';
+    Chart.defaults.borderColor = 'rgba(250,250,250,0.08)';
+    Object.assign(Chart.defaults.plugins.tooltip, {
+      backgroundColor: '#1C1C20', titleColor: '#FAFAFA', bodyColor: '#D4D4D8',
+      borderColor: 'rgba(250,250,250,0.14)', borderWidth: 1, padding: 10, cornerRadius: 10,
+    });
+  }
+</script>
 <script src="scripts/config.js" onerror="window.SPACES_CONFIG={}"></script>
 <script src="scripts/data/dimensions.js"></script>
 <script src="scripts/data/synthetic.js"></script>
@@ -158,5 +170,6 @@
 <script src="scripts/modules/chat.js"></script>
 <script src="scripts/modules/admin.js"></script>
 <script src="scripts/app.js"></script>
+<script src="msc3d/msc-3d.min.js" data-theme="retail" data-opacity="0.85" defer></script>
 </body>
 </html>

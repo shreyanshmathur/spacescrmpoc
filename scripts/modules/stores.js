@@ -137,8 +137,8 @@ const StoresModule = (() => {
         data:{
           labels: top8.map(r=>r.store.name.replace('SPACES ','')),
           datasets:[
-            { label:'Revenue',   data:top8.map(r=>r.revenue),  backgroundColor:'rgba(200,151,122,0.85)', borderRadius:4 },
-            { label:'Margin ₹',  data:top8.map(r=>r.revenue*r.margin_pct/100), backgroundColor:'rgba(107,127,110,0.75)', borderRadius:4 },
+            { label:'Revenue',   data:top8.map(r=>r.revenue),  backgroundColor:'rgba(217,70,239,0.85)', borderRadius:4 },
+            { label:'Margin ₹',  data:top8.map(r=>r.revenue*r.margin_pct/100), backgroundColor:'rgba(167,139,250,0.75)', borderRadius:4 },
           ]
         },
         options:{
@@ -146,8 +146,8 @@ const StoresModule = (() => {
           responsive:true, maintainAspectRatio:false,
           plugins:{legend:{position:'top',labels:{font:{size:11},boxWidth:10}},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${METRICS.fmtINR(ctx.raw)}`}}},
           scales:{
-            x:{grid:{color:'#F0EBE6'},ticks:{font:{size:10},color:'#A8A29E',callback:v=>METRICS.fmtINR(v)}},
-            y:{grid:{display:false},ticks:{font:{size:10},color:'#57534E'}},
+            x:{grid:{color:'rgba(250,250,250,0.08)'},ticks:{font:{size:10},color:'#A1A1AA',callback:v=>METRICS.fmtINR(v)}},
+            y:{grid:{display:false},ticks:{font:{size:10},color:'#D4D4D8'}},
           }
         }
       });

@@ -13,7 +13,7 @@ const NLU_PARSER = (() => {
     { id:'COMPARE',         patterns:[/compare|vs\.?|versus|against|last month|prior period|year.?over.?year|wow|mom|yoy/i] },
     { id:'CATEGORY_PERF',   patterns:[/categor|department|which.*categor|bath|bed|mattress|rug|gifting|cushion/i] },
     { id:'INVENTORY',       patterns:[/inventory|stock level|weeks of supply|wos|stock cover|in-?stock/i] },
-    { id:'RECOMMENDATION',  patterns:[/recommend|suggest|should.*do|action|what.*do|advise/i] },
+    { id:'RECOMMENDATION',  patterns:[/recommend|suggest|should.*do|action|what.*do|advise|act on|priorit|focus on|top.*things|to.?do|next steps?/i] },
     { id:'MARGIN',          patterns:[/margin|profit|contribution|cost/i] },
     { id:'OVERVIEW',        patterns:[/overview|summary|dashboard|total|overall|big picture/i] },
   ];
